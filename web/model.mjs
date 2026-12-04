@@ -102,3 +102,11 @@ export function project(row, bounds, width, height) {
   const y = ((bounds.maxLat - row.lat) / (bounds.maxLat - bounds.minLat)) * height;
   return [x, y];
 }
+
+// Only link complete North American numbers. Keep partial or ambiguous listings verbatim.
+export function phoneLink(value) {
+  const match = String(value || "").trim().match(/^(?:\+?1[ .-]*)?(\([2-9]\d{2}\)|[2-9]\d{2})[ .-]*([2-9]\d{2})[ .-]*(\d{4})(?:\s*(?:ext\.?|x)\s*(\d{1,8}))?$/i);
+  if (!match) return "";
+  const [, area, exchange, line, extension] = match;
+  return `tel:+1${area.replace(/[()]/g, "")}${exchange}${line}${extension ? ";ext=" + extension : ""}`;
+}

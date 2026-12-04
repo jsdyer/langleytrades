@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  boundsFor, communityOptions, compareLicences, formatAddress, licenceKey, searchLicences,
+  boundsFor, phoneLink, communityOptions, compareLicences, formatAddress, licenceKey, searchLicences,
 } from "../web/model.mjs";
 
 const roofing = {
@@ -57,4 +57,14 @@ test("address and community come from the published fields", () => {
 test("one mapped licence still has a frame", () => {
   const bounds = boundsFor([roofing, { lat: null, lon: null }]);
   assert.ok(bounds.maxLat > roofing.lat && bounds.minLon < roofing.lon);
+});
+
+test("call links use the published number without guessing a missing area code", () => {
+  assert.equal(phoneLink("604-555-0100"), "tel:+16045550100");
+  assert.equal(phoneLink("+1 (778) 555 0100 ext. 42"), "tel:+17785550100;ext=42");
+  assert.equal(phoneLink("1-800-555-0100 X3"), "tel:+18005550100;ext=3");
+  for (const value of ["", null, "555-0100", "604-555-0100 OR 604-555-0101",
+    "604-555-0100 (NOT IN SERVICE)", "604-555-0100;phone-context=example", "javascript:alert(1)"]) {
+    assert.equal(phoneLink(value), "");
+  }
 });

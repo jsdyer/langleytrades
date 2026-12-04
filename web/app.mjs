@@ -1,6 +1,6 @@
 import {
-  boundsFor, communityOptions, compareLicences, formatAddress, formatWhen, searchLicences,
-} from "./model.mjs";
+  boundsFor, phoneLink, communityOptions, compareLicences, formatAddress, formatWhen, searchLicences,
+} from "./model.mjs?v=20261204";
 
 const queryInput = document.querySelector("#query");
 const communitySelect = document.querySelector("#community");
@@ -65,22 +65,79 @@ function matchingRows() {
   return matched;
 }
 
+function phoneNode(number) {
+  const value = String(number || "").trim();
+  const href = phoneLink(value);
+  const node = document.createElement(href ? "a" : "span");
+  if (href) node.href = href;
+  node.textContent = value || "No phone listed";
+  return node;
+}
+
+function licencePopup(licences) {
+  const panel = document.createElement("div");
+  const details = document.createElement("div");
+  details.setAttribute("aria-live", "polite");
+  function select(row) {
+    const title = document.createElement("strong");
+    title.textContent = row.name;
+    const address = document.createElement("div");
+    address.textContent = [formatAddress(row), row.community].filter(Boolean).join(", ");
+    const phone = document.createElement("div");
+    phone.append(phoneNode(row.phone));
+    details.replaceChildren(title, address, phone);
+  }
+  if (licences.length > 1) {
+    const label = document.createElement("label");
+    label.textContent = `${licences.length} licences here`;
+    const picker = document.createElement("select");
+    licences.forEach((row, index) => {
+      picker.add(new Option([row.name, row.unit, row.trade].filter(Boolean).join(" · "), String(index)));
+    });
+    picker.addEventListener("change", () => select(licences[picker.selectedIndex]));
+    label.append(picker);
+    panel.append(label);
+  }
+  panel.append(details);
+  select(licences[0]);
+  return panel;
+}
+
 function placeFeatures(rows) {
   const gone = changeSelect.value === "left" ? 1 : 0;
+  state.locations = new Map();
+  for (const row of rows) {
+    if (!Number.isFinite(row.lat) || !Number.isFinite(row.lon)) continue;
+    const key = `${row.lon},${row.lat}`;
+    if (!state.locations.has(key)) state.locations.set(key, []);
+    state.locations.get(key).push(row);
+  }
   return {
     type: "FeatureCollection",
-    features: rows.filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lon)).map((row) => ({
+    features: [...state.locations].map(([key, [row]]) => ({
       type: "Feature",
-      properties: { title: `${row.name}, ${formatAddress(row)}`, gone },
+      properties: { key, gone },
       geometry: { type: "Point", coordinates: [row.lon, row.lat] },
     })),
   };
 }
 
+function showPopup(streets, coordinates, content) {
+  state.popup?.remove();
+  // Leave room above the selected point even at the edge of a phone screen.
+  streets.easeTo({ center: coordinates, offset: [0, map.clientHeight / 2 - 34], duration: 0 });
+  const maxWidth = `${Math.min(280, map.clientWidth - 24)}px`;
+  state.popup = new window.maplibregl.Popup({ anchor: "bottom", offset: 9, maxWidth })
+    .setLngLat(coordinates)
+    .setDOMContent(content)
+    .addTo(streets);
+}
+
 function paintMap() {
+  state.popup?.remove();
   const placed = state.pending.filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lon));
   text(mapNote, placed.length
-    ? `${placed.length.toLocaleString("en-CA")} of ${state.pending.length.toLocaleString("en-CA")} have a published location. The list is the record.`
+    ? `${placed.length.toLocaleString("en-CA")} of ${state.pending.length.toLocaleString("en-CA")} have a published location. Select a dot for the address and published phone number. If several licences share a dot, choose one from its list.`
     : "None of these licences have a published location.");
   if (!state.map || !state.mapReady) return;
   state.map.getSource("places").setData(placeFeatures(state.pending));
@@ -124,10 +181,8 @@ function ensureMap() {
       streets.on("click", "places", (event) => {
         const feature = event.features && event.features[0];
         if (!feature) return;
-        new window.maplibregl.Popup({ closeButton: true, maxWidth: "260px" })
-          .setLngLat(event.lngLat)
-          .setText(feature.properties.title || "Licence")
-          .addTo(streets);
+        const licences = state.locations.get(feature.properties.key);
+        if (licences) showPopup(streets, feature.geometry.coordinates, licencePopup(licences));
       });
       streets.on("mouseenter", "places", () => { streets.getCanvas().style.cursor = "pointer"; });
       streets.on("mouseleave", "places", () => { streets.getCanvas().style.cursor = ""; });
@@ -152,11 +207,14 @@ function drawTable(matched) {
   const visible = matched.slice(0, state.shown);
   for (const row of visible) {
     const tr = document.createElement("tr");
-    for (const value of [row.name, row.trade || row.naics || "Licence description not published", formatAddress(row), communityName(row), row.phone || "—"]) {
+    for (const value of [row.name, row.trade || row.naics || "Licence description not published", formatAddress(row), communityName(row)]) {
       const td = document.createElement("td");
       td.textContent = value;
       tr.append(td);
     }
+    const phone = document.createElement("td");
+    phone.append(phoneNode(row.phone));
+    tr.append(phone);
     rows.append(tr);
   }
   more.hidden = visible.length >= matched.length;
