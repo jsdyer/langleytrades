@@ -2,6 +2,13 @@
   "source": "https://data-tol.opendata.arcgis.com/datasets/c80ce8a03364426aa301ca888f149272",
   "captures": [
     {
+      "id": "20261204T084458Z",
+      "file": "captures/20261204T084458Z.json",
+      "retrieved": "20261204T084458Z",
+      "licences": 6205,
+      "coverage": "full"
+    },
+    {
       "id": "20261203T172055Z",
       "file": "captures/20261203T172055Z.json",
       "retrieved": "20261203T172055Z",
