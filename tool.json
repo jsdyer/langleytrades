@@ -1,7 +1,7 @@
 {
   "id": "langleytrades",
   "title": "Langley Trades",
-  "description": "Search the Township of Langley business-licence file by trade, name or street, and see which names arrived or left since the previous file.",
+  "description": "Search Township of Langley business licences by trade, name or street. Choose among businesses sharing a map point, find published phone numbers and compare saved editions.",
   "category": "places",
   "tags": ["canada", "local", "public data", "langley", "business"],
   "icon": "building-2",
@@ -17,7 +17,7 @@
       {
         "label": "Licence file",
         "url": "https://coolcode.ca/langleytrades/data/status.json",
-        "path": ["retrieved"],
+        "path": ["retrieved_at"],
         "count_at": { "path": ["licences"], "unit": "licences" }
       }
     ]
