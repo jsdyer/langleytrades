@@ -5,11 +5,17 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="{{DESCRIPTION}}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://coolcode.ca/langleytrades/">
+  <meta property="og:title" content="Township of Langley business licences">
+  <meta property="og:description" content="Explore Township business licences by street or trade. Pick a map dot to see the businesses and published phone numbers at that location.">
+  <meta property="og:image" content="https://coolcode.ca/assets/coolcode-share.png">
+  <meta name="twitter:card" content="summary_large_image">
   <title>Township of Langley Business Licence Search · CoolCode</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
   <script src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./app.mjs?v=20261204"></script>
+  <script type="module" src="./app.mjs?v=20261204b"></script>
   {{VISIT_COUNTER}}
 <link rel="canonical" href="https://coolcode.ca/langleytrades/">
 </head>
@@ -41,6 +47,7 @@
         </div>
       </div>
       <div class="chips" id="trades"></div>
+      <p><a href="?q=19705+Fraser+Hwy#map">Explore the businesses at 19705 Fraser Hwy</a> · <a id="share" hidden rel="nofollow">Link to this search</a></p>
       <p id="finding" role="status" aria-live="polite">Reading the licence file.</p>
       <div id="map" class="map" role="region" aria-label="Street map of matching licences"></div>
       <p class="note" id="map-note"></p>
@@ -54,7 +61,7 @@
       <div class="actions"><button id="more" type="button" hidden>Show more</button></div>
       <noscript><p>This tool needs JavaScript to read the saved licence file.</p></noscript>
     </section>
-    <aside aria-label="Privacy"><strong>The search stays in this tab.</strong> The page loads a Township licence file that was already saved here. Typing a trade does not send it anywhere. The street map is OpenStreetMap, requested from OpenFreeMap when the map is on screen. Phone numbers and streets are the ones the Township publishes, including some home businesses. This page does not add addresses the file left blank.</aside>
+    <aside aria-label="Privacy"><strong>Filtering happens in this tab.</strong> The page loads a Township licence file that was already saved here. This browser remembers your filters. Opening or sharing a search link includes those filters in the page URL. The street map is OpenStreetMap, requested from OpenFreeMap when the map is on screen. Phone numbers and streets are the ones the Township publishes, including some home businesses. This page does not add addresses the file left blank.</aside>
   </main>
   <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
 </body>

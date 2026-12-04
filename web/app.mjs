@@ -12,6 +12,9 @@ const mapNote = document.querySelector("#map-note");
 const rows = document.querySelector("#rows");
 const caption = document.querySelector("#table-caption");
 const more = document.querySelector("#more");
+const share = document.querySelector("#share");
+const params = new URLSearchParams(location.search);
+const linked = params.has("q");
 const PAGE = 40;
 const state = { config: { query: "", trades: [] }, index: null, captures: new Map(), shown: PAGE, pending: [] };
 
@@ -133,6 +136,12 @@ function showPopup(streets, coordinates, content) {
     .addTo(streets);
 }
 
+function openSingleLocation() {
+  if (state.locations?.size !== 1) return;
+  const licences = state.locations.values().next().value;
+  showPopup(state.map, [licences[0].lon, licences[0].lat], licencePopup(licences));
+}
+
 function paintMap() {
   state.popup?.remove();
   const placed = state.pending.filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lon));
@@ -188,6 +197,7 @@ function ensureMap() {
       streets.on("mouseleave", "places", () => { streets.getCanvas().style.cursor = ""; });
       state.mapReady = true;
       paintMap();
+      if (state.openLinkedMap) openSingleLocation();
     });
     state.map = streets;
   } catch {
@@ -222,7 +232,7 @@ function drawTable(matched) {
   text(caption, `${matched.length.toLocaleString("en-CA")} matching licences`);
 }
 
-function render() {
+function render(initial = false) {
   const current = selectedCapture();
   if (!current) {
     text(finding, "The licence file is not in this copy of the page.");
@@ -251,15 +261,23 @@ function render() {
   for (const button of trades.querySelectorAll("button")) {
     button.setAttribute("aria-pressed", button.dataset.query === queryInput.value.trim().toLowerCase() ? "true" : "false");
   }
+  const filters = new URLSearchParams({ q: asked });
+  if (communitySelect.value) filters.set("community", communitySelect.value);
+  if (changeSelect.value !== "all") filters.set("change", changeSelect.value);
+  share.href = `?${filters}#map`;
+  share.hidden = false;
+  state.openLinkedMap = initial && linked && location.hash === "#map";
   drawMap(matched);
   drawTable(matched);
+  if (state.openLinkedMap) map.scrollIntoView({ block: "center" });
+  if (initial && linked) return;
   remember("query", queryInput.value);
   remember("community", communitySelect.value);
   remember("change", changeSelect.value);
 }
 
 function fillCommunities() {
-  const current = communitySelect.value || recall("community");
+  const current = linked ? params.get("community") : recall("community");
   clear(communitySelect);
   const all = document.createElement("option");
   all.value = "";
@@ -300,16 +318,21 @@ async function main() {
     trades.append(button);
   }
   fillCommunities();
-  const saved = recall("query");
-  queryInput.value = saved || state.config.query || "";
-  const savedChange = recall("change");
+  queryInput.value = linked ? params.get("q") : (recall("query") || state.config.query || "");
+  const savedChange = linked ? params.get("change") : recall("change");
   if ([...changeSelect.options].some((option) => option.value === savedChange)) changeSelect.value = savedChange;
   queryInput.addEventListener("input", () => { state.shown = PAGE; render(); });
   communitySelect.addEventListener("change", () => { state.shown = PAGE; render(); });
   changeSelect.addEventListener("change", () => { state.shown = PAGE; render(); });
   more.addEventListener("click", () => { state.shown += PAGE; render(); });
   window.addEventListener("resize", () => { if (state.map) state.map.resize(); });
-  render();
+  share.addEventListener("click", () => {
+    if (new URL(share.href).search === location.search) {
+      state.openLinkedMap = true;
+      openSingleLocation();
+    }
+  });
+  render(true);
 }
 
 main();

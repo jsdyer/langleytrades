@@ -61,6 +61,17 @@ def check_popup(browser, base, screenshots):
     assert "555-0102" in popup.inner_text() and popup.locator("a").count() == 0
     page.locator("#query").fill("No matching record")
     assert popup.count() == 0
+    page.locator("#query").fill("Example Road")
+    link = page.locator("#share").get_attribute("href")
+    assert link == "?q=Example+Road#map"
+    page.locator("#change").select_option("left")
+    assert page.locator("#share").get_attribute("href") == "?q=Example+Road&change=left#map"
+    page.goto(base + "/langleytrades/" + link)
+    popup.wait_for()
+    assert page.locator("#change").input_value() == "all"
+    assert page.locator("#query").input_value() == "Example Road"
+    assert popup.locator("option").count() == 3
+    assert page.evaluate("localStorage.getItem('coolcode:langleytrades:change')") == "left"
     page.close()
 
 

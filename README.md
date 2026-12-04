@@ -3,7 +3,7 @@
 [Open Langley Trades](https://coolcode.ca/langleytrades/) to search the Township of Langley business-licence file by trade, name or street.
 
 <!-- coolcode:guide -->
-Try roofing, then select a map dot to see the business, address and Township phone listing. Where licences share a dot, use the list to switch between them. Complete numbers open your dialler. A missing entry in a partial file cannot establish a closure.
+Try 19705 Fraser Hwy to explore the licences at one location. Where licences share a dot, use the list to switch between them. Complete numbers open your dialler. A missing entry in a partial file cannot establish a closure.
 <!-- /coolcode:guide -->
 
 ## Reading a file
@@ -11,6 +11,8 @@ Try roofing, then select a map dot to see the business, address and Township pho
 The page reads the newest saved capture. A full capture is the whole public licence layer. A partial capture is labelled and is not used to decide that a business closed. Comparison uses the business name, unit, house, street and licence description, not the record number, so a rebuilt file does not look like thousands of new businesses.
 
 The Township directory is updated around the start of each month. Out-of-town licences and rows with no community stay in the list. A dot is drawn only when the file already has a latitude and longitude.
+
+[Open 19705 Fraser Hwy](https://coolcode.ca/langleytrades/?q=19705+Fraser+Hwy#map) to inspect a shared location. Copy **Link to this search** for any query. It carries the text, community and comparison filters in the URL. A shared search uses the newest file, so results can change. If the search has one mapped location, the map link opens its popup automatically.
 
 The map groups matching licences at identical coordinates. Choose the business before calling. The table and popups offer call links for recognizable complete North American numbers, including explicit extensions. Short or ambiguous entries stay as published. No area code is inferred. If the field is blank, the page says “No phone listed”.
 
