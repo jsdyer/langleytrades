@@ -1,8 +1,10 @@
 import {
   boundsFor, phoneLink, communityOptions, compareLicences, formatAddress, formatWhen, searchLicences,
-} from "./model.mjs?v=20261204";
+  outOfTownCounts,
+} from "./model.mjs";
 
 const queryInput = document.querySelector("#query");
+const exact = document.querySelector("#exact");
 const communitySelect = document.querySelector("#community");
 const changeSelect = document.querySelector("#change");
 const trades = document.querySelector("#trades");
@@ -54,15 +56,13 @@ function previousCapture() {
   return listed[1] ? state.captures.get(listed[1].id) || null : null;
 }
 
-function matchingRows() {
+function matchingRows(diff) {
   const current = selectedCapture();
   if (!current) return [];
-  const previous = previousCapture();
-  const diff = compareLicences(previous, current);
   let pool = current.licences || [];
   if (changeSelect.value === "appeared") pool = diff.reliable ? diff.appeared : [];
   if (changeSelect.value === "left") pool = diff.reliable ? diff.left : [];
-  let matched = searchLicences(pool, queryInput.value);
+  let matched = searchLicences(pool, queryInput.value, exact.checked);
   const community = communitySelect.value;
   if (community) matched = matched.filter((row) => communityName(row) === community);
   return matched;
@@ -240,28 +240,31 @@ function render(initial = false) {
   }
   const previous = previousCapture();
   const diff = compareLicences(previous, current);
-  const matched = matchingRows();
-  const when = formatWhen(current.retrieved);
+  const matched = matchingRows(diff);
+  const viewing = changeSelect.value === "left" && diff.reliable ? previous : current;
   const asked = queryInput.value.trim();
-  const lead = asked
-    ? `${matched.length.toLocaleString("en-CA")} licences match “${asked}”`
-    : `${matched.length.toLocaleString("en-CA")} licences are in this file`;
-  let comparison = `The Township file was saved ${when}. Only one full file is saved here, so names cannot yet be marked as new or gone.`;
+  const match = asked ? ` · ${exact.checked ? "Exact trade" : "Search"} “${asked}”` : "";
+  const coverage = viewing.coverage === "full" ? "File" : "Partial file";
+  const when = `${coverage} saved ${formatWhen(viewing.retrieved)} PT.`;
+  const count = `${matched.length.toLocaleString("en-CA")} licence ${matched.length === 1 ? "listing" : "listings"}`;
+  const away = outOfTownCounts(matched);
+  const note = away.total
+    ? ` ${away.total.toLocaleString("en-CA")} marked OUT OF TOWN. Of those, ${away.noPhone.toLocaleString("en-CA")} ${away.noPhone === 1 ? "has" : "have"} no phone listed.`
+    : "";
+  let comparison = "Comparisons require two full files.";
   if (diff.reliable) {
-    const previousWhen = formatWhen(previous.retrieved);
-    comparison = `${diff.appeared.length.toLocaleString("en-CA")} names in this file were not in the ${previousWhen} file. ${diff.left.length.toLocaleString("en-CA")} names from that file are no longer listed. A name missing from a partial extract is not treated as closed.`;
+    comparison = `Across all trades, ${diff.appeared.length.toLocaleString("en-CA")} listings appear only in the file saved ${formatWhen(current.retrieved)} PT and ${diff.left.length.toLocaleString("en-CA")} only in the file saved ${formatWhen(previous.retrieved)} PT.`;
   } else if (previous && previous.coverage !== "full") {
-    comparison = `The ${formatWhen(previous.retrieved)} file is a partial extract, so missing names are not treated as closed.`;
+    comparison += ` The file saved ${formatWhen(previous.retrieved)} PT is partial.`;
   }
-  if (changeSelect.value !== "all" && !diff.reliable) {
-    text(finding, `${lead}. ${comparison}`);
-  } else {
-    text(finding, `${lead}. ${comparison}`);
-  }
+  text(document.querySelector("#comparison"), comparison);
+  const unavailable = changeSelect.value !== "all" && !diff.reliable;
+  text(finding, unavailable ? `${when} ${comparison}` : `${count}${match}. ${when}${note}`);
   for (const button of trades.querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", button.dataset.query === queryInput.value.trim().toLowerCase() ? "true" : "false");
+    button.setAttribute("aria-pressed", !exact.checked && button.dataset.query === asked.toLowerCase() ? "true" : "false");
   }
   const filters = new URLSearchParams({ q: asked });
+  if (exact.checked) filters.set("exact", "1");
   if (communitySelect.value) filters.set("community", communitySelect.value);
   if (changeSelect.value !== "all") filters.set("change", changeSelect.value);
   share.href = `?${filters}#map`;
@@ -269,9 +272,14 @@ function render(initial = false) {
   state.openLinkedMap = initial && linked && location.hash === "#map";
   drawMap(matched);
   drawTable(matched);
+  if (unavailable) {
+    text(caption, "Comparison unavailable");
+    text(mapNote, "Choose everything in the current file to see published locations.");
+  }
   if (state.openLinkedMap) map.scrollIntoView({ block: "center" });
   if (initial && linked) return;
   remember("query", queryInput.value);
+  remember("exact", exact.checked ? "1" : "0");
   remember("community", communitySelect.value);
   remember("change", changeSelect.value);
 }
@@ -312,16 +320,19 @@ async function main() {
     button.textContent = trade;
     button.addEventListener("click", () => {
       queryInput.value = trade;
+      exact.checked = false;
       state.shown = PAGE;
       render();
     });
     trades.append(button);
   }
   fillCommunities();
-  queryInput.value = linked ? params.get("q") : (recall("query") || state.config.query || "");
+  exact.checked = (linked ? params.get("exact") : recall("exact")) === "1";
+  queryInput.value = linked ? params.get("q") : (recall("query") || (exact.checked ? "" : state.config.query) || "");
   const savedChange = linked ? params.get("change") : recall("change");
   if ([...changeSelect.options].some((option) => option.value === savedChange)) changeSelect.value = savedChange;
   queryInput.addEventListener("input", () => { state.shown = PAGE; render(); });
+  exact.addEventListener("change", () => { state.shown = PAGE; render(); });
   communitySelect.addEventListener("change", () => { state.shown = PAGE; render(); });
   changeSelect.addEventListener("change", () => { state.shown = PAGE; render(); });
   more.addEventListener("click", () => { state.shown += PAGE; render(); });

@@ -27,7 +27,15 @@ export function formatWhen(value) {
   }).format(date).replace(/\./g, "");
 }
 
-export function searchLicences(rows, query) {
+function normalized(value) {
+  return String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function searchLicences(rows, query, exactTrade = false) {
+  if (exactTrade && normalized(query)) {
+    const trade = normalized(query);
+    return (rows || []).filter((row) => normalized(row.trade) === trade);
+  }
   const terms = String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return [...(rows || [])];
   return (rows || []).filter((row) => {
@@ -36,6 +44,11 @@ export function searchLicences(rows, query) {
       .toLowerCase();
     return terms.every((term) => haystack.includes(term));
   });
+}
+
+export function outOfTownCounts(rows) {
+  const away = rows.filter((row) => normalized(row.street) === "out of town");
+  return { total: away.length, noPhone: away.filter((row) => !normalized(row.phone)).length };
 }
 
 export function communityOptions(rows) {

@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
   <script src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./app.mjs?v=20261204b"></script>
+  <script type="module" src="./app.mjs"></script>
   {{VISIT_COUNTER}}
 <link rel="canonical" href="https://coolcode.ca/langleytrades/">
 </head>
@@ -32,6 +32,7 @@
         <div class="field grow">
           <label for="query">Trade, business, or street</label>
           <input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="restaurant, roofing, Fraser Highway">
+          <label class="exact"><input id="exact" type="checkbox"> Exact trade only</label>
         </div>
         <div class="field">
           <label for="community">Community</label>
@@ -41,20 +42,28 @@
           <label for="change">Compared with the previous file</label>
           <select id="change">
             <option value="all">Everything in the current file</option>
-            <option value="appeared">Names that were not in the previous file</option>
-            <option value="left">Names from the previous file that are gone</option>
+            <option value="appeared">Listings only in the current file</option>
+            <option value="left">Listings only in the previous file</option>
           </select>
         </div>
       </div>
-      <div class="chips" id="trades"></div>
-      <p><a href="?q=19705+Fraser+Hwy#map">Explore the businesses at 19705 Fraser Hwy</a> · <a id="share" hidden rel="nofollow">Link to this search</a></p>
       <p id="finding" role="status" aria-live="polite">Reading the licence file.</p>
+      <nav class="examples" aria-label="Example searches">
+        <a href="?q=GENERAL+CONTRACTOR&amp;exact=1">General contractor · exact trade</a>
+        <a href="?q=19705+Fraser+Hwy#map">Explore 19705 Fraser Hwy</a>
+        <a id="share" hidden rel="nofollow">Link to this search</a>
+      </nav>
+      <div class="chips" id="trades"></div>
+      <p class="verify"><strong>Checking a quote?</strong> A listing alone cannot verify the person who contacted you or confirm that a licence covers the job. A missing entry cannot establish that a contractor is unlicensed. Check with the <a href="https://www.tol.ca/services/business-licences">Township licence office</a> or the municipality that issued the <a href="https://www.tol.ca/services/inter-municipal-business-licence">inter-municipal licence</a>.</p>
+      <details><summary>How the files compare</summary><p id="comparison"></p>
+        <p>We match the business name, unit, street number, street and licence description together. An edit can put a listing on both sides of the comparison without a business opening or closing.</p>
+      </details>
       <div id="map" class="map" role="region" aria-label="Street map of matching licences"></div>
       <p class="note" id="map-note"></p>
       <div class="table-wrap">
         <table>
           <caption id="table-caption">Matching licences</caption>
-          <thead><tr><th>Business</th><th>Licence</th><th>Address</th><th>Community</th><th>Phone</th></tr></thead>
+          <thead><tr><th>Business</th><th>Licence description</th><th>Address</th><th>Community</th><th>Phone</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>

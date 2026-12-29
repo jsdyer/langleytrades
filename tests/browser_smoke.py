@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
 import shutil
 import tempfile
 import threading
@@ -66,12 +67,57 @@ def check_popup(browser, base, screenshots):
     assert link == "?q=Example+Road#map"
     page.locator("#change").select_option("left")
     assert page.locator("#share").get_attribute("href") == "?q=Example+Road&change=left#map"
+    assert "Comparisons require two full files" in page.locator("#finding").inner_text()
     page.goto(base + "/langleytrades/" + link)
     popup.wait_for()
     assert page.locator("#change").input_value() == "all"
     assert page.locator("#query").input_value() == "Example Road"
     assert popup.locator("option").count() == 3
     assert page.evaluate("localStorage.getItem('coolcode:langleytrades:change')") == "left"
+    page.close()
+
+
+def check_exact_trade(browser, base):
+    page = browser.new_page(viewport={"width": 320, "height": 760})
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+    page.route("**/vendor/maplibre-gl.js", lambda route: route.abort())
+    page.route("**/data/index.json", lambda route: route.fulfill(json={"captures": [
+        {"id": "recent", "file": "recent.json"}, {"id": "prior", "file": "prior.json"}]}))
+    base_row = {"trade": "GENERAL CONTRACTOR", "name": "Example", "street": "OUT OF TOWN", "community": "Test"}
+    latest = {"retrieved": "20261204T084458Z", "coverage": "full", "licences": [
+        base_row, dict(base_row, name="Two", phone="555-0100"), dict(base_row, name="Three", street="Main"),
+        dict(base_row, trade="Builder", name="General Contractor Ltd")]}
+    page.route("**/data/recent.json", lambda route: route.fulfill(json=latest))
+    page.route("**/data/prior.json", lambda route: route.fulfill(json={
+        "retrieved": "20261123T190149Z", "coverage": "full", "licences": [dict(base_row, street="Broadway")]}))
+    page.goto(base + "/langleytrades/?q=general+contractor")
+    page.wait_for_selector("#rows tr")
+    assert page.locator("#rows tr").count() == 4
+    page.locator("#exact").check()
+    assert page.locator("#rows tr").count() == 3
+    finding = page.locator("#finding").inner_text()
+    assert "2 marked OUT OF TOWN" in finding and "1 has no phone listed" in finding
+    assert "2026" in finding and "PT" in finding
+    assert page.locator(".verify a[href^='https://www.tol.ca/']").count() == 2
+    page.locator("#community").select_option("Test")
+    page.locator("#change").select_option("left")
+    assert "Broadway" in page.locator("#rows").inner_text()
+    assert "Nov" in page.locator("#finding").inner_text()
+    link = page.locator("#share").get_attribute("href")
+    assert link == "?q=general+contractor&exact=1&community=Test&change=left#map"
+    page.goto(base + "/langleytrades/" + link)
+    page.wait_for_selector("#rows tr")
+    assert page.locator("#exact").is_checked() and page.locator("#rows tr").count() == 1
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.locator("#trades button").first.click()
+    assert not page.locator("#exact").is_checked()
+    latest["coverage"] = "partial"
+    page.goto(base + "/langleytrades/?q=GENERAL+CONTRACTOR&exact=1")
+    page.wait_for_selector("#rows tr")
+    assert "Partial file" in page.locator("#finding").inner_text()
+    page.locator("#change").select_option("appeared")
+    assert "Comparison unavailable" in page.locator("#table-caption").inner_text()
+    assert page.locator("#rows tr").count() == 0
     page.close()
 
 
@@ -84,7 +130,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch()
+                browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE"))
                 page = browser.new_page(viewport={"width": 1280, "height": 1000})
                 base = f"http://127.0.0.1:{server.server_port}"
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
@@ -93,7 +139,7 @@ def main():
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto(f"http://127.0.0.1:{server.server_port}/langleytrades/")
-                page.wait_for_function("() => document.querySelector('#finding').textContent.includes('licences')")
+                page.wait_for_function("() => document.querySelector('#finding').textContent.includes('licence listing')")
                 page.wait_for_function("() => document.querySelector('#map canvas')")
                 assert "restaurant" in page.locator("#finding").inner_text().lower()
                 page.locator("#query").fill("roofing")
@@ -104,13 +150,19 @@ def main():
                 assert page.locator('img[src="x"]').count() == 0
                 page.locator("#query").fill("restaurant")
                 page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
-                page.set_viewport_size({"width": 390, "height": 844})
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-                page.screenshot(path=str(screenshots / "mobile.png"), full_page=True)
+                page.locator('a[href*="exact=1"]').click()
+                page.locator('#share').wait_for()
+                assert page.locator("#exact").is_checked()
+                for width in (320, 390, 1280):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                    filename = "mobile.png" if width == 390 else f"trade-{width}.png"
+                    page.screenshot(path=str(screenshots / filename))
                 assert not errors, errors
+                check_exact_trade(browser, base)
                 check_popup(browser, base, screenshots)
                 browser.close()
-            print("Browser checks passed: project subpath, roofing beyond the presets, safe text and mobile layout")
+            print("Browser checks passed for search, exact trade, file comparisons, shared links and mobile layout")
         finally:
             server.shutdown()
 

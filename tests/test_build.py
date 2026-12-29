@@ -35,9 +35,20 @@ class BuildTests(unittest.TestCase):
         self.assertIn('&lt;img', page)
         self.assertNotIn('<img', page)
         self.assertNotIn('{{', page)
-        self.assertIn('href="./style.css"', page)
+        self.assertRegex(page, r'href="\./style\.css\?v=[a-f0-9]{12}"')
         self.assertFalse((self.root / "dist/private.txt").exists())
         self.assertTrue((self.root / "dist/.nojekyll").exists())
+
+    def test_model_edits_change_the_script_url(self):
+        build(self.root)
+        page = self.root / "dist/index.html"
+        first = page.read_text()
+        self.assertRegex(first, r'src="\./app\.mjs\?v=[a-f0-9]{12}"')
+        self.assertRegex((self.root / "dist/app.mjs").read_text(), r'"\./model\.mjs\?v=[a-f0-9]{12}"')
+        with (self.root / "web/model.mjs").open("a") as f:
+            f.write("\n// new model")
+        build(self.root)
+        self.assertNotEqual(page.read_text(), first)
 
     def test_reporting_is_scoped_to_initialized_coolcode_tools(self):
         for owner, slug, enabled in [

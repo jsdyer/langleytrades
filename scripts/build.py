@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a browser tool using Python's standard library; no network required."""
 from html import escape
+from hashlib import sha256
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,6 +42,17 @@ def metadata(root=ROOT):
     return tool
 
 
+def version_assets(stage, page):
+    """Keep cached styles, filters and model in sync without changing search URLs."""
+    def url(name):
+        return f"./{name}?v={sha256((stage / name).read_bytes()).hexdigest()[:12]}"
+    script = stage / "app.mjs"
+    script.write_text(script.read_text().replace('"./model.mjs"', f'"{url("model.mjs")}"'))
+    for name in ("app.mjs", "style.css"):
+        page = page.replace(f'"./{name}"', f'"{url(name)}"')
+    return page
+
+
 def build(root=ROOT):
     tool = metadata(root)
     output = root / "dist"
@@ -60,7 +72,7 @@ def build(root=ROOT):
                                   .replace(tzinfo=timezone.utc).isoformat() if captured else None)
         status_path.write_text(json.dumps(status) + "\n")
         index = stage / "index.html"
-        page = index.read_text(encoding="utf-8")
+        page = version_assets(stage, index.read_text(encoding="utf-8"))
         for token, key in {"TITLE": "title", "DESCRIPTION": "description", "TOOL_ID": "id", "SOURCE_URL": "source"}.items():
             placeholder = "{{" + token + "}}"
             if placeholder not in page:

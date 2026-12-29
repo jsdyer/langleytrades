@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   boundsFor, phoneLink, communityOptions, compareLicences, formatAddress, licenceKey, searchLicences,
+  outOfTownCounts,
 } from "../web/model.mjs";
 
 const roofing = {
@@ -39,13 +40,36 @@ test("a partial earlier file does not count a missing licence as gone", () => {
   assert.deepEqual(diff.appeared, []);
 });
 
-test("a full pair shows who arrived and who left", () => {
+test("a full pair shows listing differences", () => {
   const older = { coverage: "full", licences: [cafe, roofing] };
   const newer = { coverage: "full", licences: [{ ...roofing, id: "50" }, { ...cafe, name: "New Cafe", trade: "Cafe" }] };
   const diff = compareLicences(older, newer);
   assert.equal(diff.reliable, true);
   assert.deepEqual(diff.appeared.map((row) => row.name), ["New Cafe"]);
   assert.deepEqual(diff.left.map((row) => row.name), ["Chatkora"]);
+});
+
+test("a changed address can put the same name on both sides", () => {
+  const capture = row => ({ coverage: "full", licences: [row] });
+  const newer = { ...roofing, street: "Elsewhere" };
+  const diff = compareLicences(capture(roofing), capture(newer));
+  assert.deepEqual(diff.appeared, [newer]);
+  assert.deepEqual(diff.left, [roofing]);
+  assert.equal(compareLicences(capture(roofing), { ...capture(newer), coverage: "partial" }).reliable, false);
+});
+
+test("exact trade uses the whole licence description and ignores NAICS and business names", () => {
+  const trade = "General Contractor";
+  const list = [{ trade }, { name: trade }, { naics: trade }, { trade: trade + " - Roofing" }];
+  assert.deepEqual(searchLicences(list, "general contractor"), list);
+  assert.deepEqual(searchLicences(list, "  GENERAL   contractor ", true), [list[0]]);
+  assert.deepEqual(searchLicences(list, "", true), list);
+});
+
+test("only blank phones on rows marked out of town count as missing", () => {
+  const away = { street: "OUT OF TOWN" };
+  assert.deepEqual(outOfTownCounts([away, { ...away, phone: " " }, { ...away, phone: "123" }, cafe]),
+                   { total: 3, noPhone: 2 });
 });
 
 test("address and community come from the published fields", () => {
